@@ -1,4 +1,4 @@
-export type Role = 'user' | 'farmer' | 'admin'
+export type Role = 'user' | 'farmer' | 'expert' | 'admin'
 export type UserStatus = 'active' | 'inactive' | 'blocked'
 export type QuestionStatus = 'open' | 'answered' | 'closed'
 export type Audience = 'all' | 'farmers' | 'landowners'
@@ -62,6 +62,7 @@ export interface Stats {
     users: number
     farmers: number
     landowners: number
+    experts: number
     admins: number
     blockedUsers: number
     jobPosts: number
@@ -84,6 +85,28 @@ export interface Stats {
     count: number
   }[]
   recentUsers: User[]
+  model: ModelInsights
+}
+
+export interface ModelInsights {
+  scans: number
+  confident: number
+  unsure: number
+  healthy: number
+  diseased: number
+  averageConfidence: number | null
+  confidenceBands: { key: string; count: number }[]
+  topCrops: { crop: LocalizedText | null; scans: number; diseased: number }[]
+}
+
+export interface Announcement {
+  id: string
+  title: string
+  body: string
+  audience: Audience
+  recipients?: number
+  createdBy?: User | null
+  createdAt: string
 }
 
 export interface Question {

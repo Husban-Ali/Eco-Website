@@ -1,4 +1,5 @@
 import type {
+  Announcement,
   Audience,
   AuthPayload,
   CommentRow,
@@ -8,6 +9,7 @@ import type {
   PageMeta,
   Question,
   QuestionStatus,
+  Role,
   ScanRow,
   Stats,
   User,
@@ -160,14 +162,14 @@ export interface ListQuery {
 export const api = {
   async login(email: string, password: string) {
     const payload = await data<AuthPayload>('POST', '/auth/login', { email, password })
-    if (payload.user.role !== 'admin') {
+    if (payload.user.role !== 'admin' && payload.user.role !== 'expert') {
       // Do not keep a non-admin session around in the panel.
       await fetch(buildUrl('/auth/logout'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: payload.refreshToken }),
       }).catch(() => undefined)
-      throw new ApiError(403, 'This account is not an admin.')
+      throw new ApiError(403, 'This account is not an admin or expert.')
     }
     writeSession({ accessToken: payload.accessToken, refreshToken: payload.refreshToken, user: payload.user })
     return payload.user
@@ -184,6 +186,7 @@ export const api = {
   users: (q: ListQuery) => page<User>('/admin/users', { ...q }),
   user: (id: string) => data<UserDetail>('GET', `/admin/users/${id}`),
   setUserStatus: (id: string, status: UserStatus) => data<User>('PATCH', `/admin/users/${id}/status`, { status }),
+  setUserRole: (id: string, role: Role) => data<UserDetail>('PATCH', `/admin/users/${id}/role`, { role }),
 
   questions: (q: ListQuery) => page<Question>('/admin/expert-questions', { ...q }),
   question: (id: string) => data<Question>('GET', `/admin/expert-questions/${id}`),
@@ -199,6 +202,8 @@ export const api = {
   removeComment: (id: string) => data('DELETE', `/admin/comments/${id}`),
   scans: (q: ListQuery) => page<ScanRow>('/admin/scans', { ...q }),
 
+  announcements: (q: ListQuery) => page<Announcement>('/admin/announcements', { ...q }),
+  removeAnnouncement: (id: string) => data('DELETE', `/admin/announcements/${id}`),
   broadcast: (audience: Audience, title: string, body: string) =>
     data<{ recipients?: number }>('POST', '/admin/broadcast', { audience, title, body }),
 }

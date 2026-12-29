@@ -26,7 +26,9 @@ export function timeAgo(iso: string) {
 
 export const en = (text: LocalizedText | null | undefined, fallback = '—') => text?.en || text?.ur || fallback
 
-export const roleLabel = (role: string) => (role === 'user' ? 'Landowner' : role === 'farmer' ? 'Farmer' : 'Admin')
+const ROLE_LABELS: Record<string, string> = { user: 'Landowner', farmer: 'Farmer', expert: 'Expert', admin: 'Admin' }
+
+export const roleLabel = (role: string) => ROLE_LABELS[role] ?? role
 
 export const statusTone = (status: string): Tone =>
   status === 'active' || status === 'answered' || status === 'open-job' || status === 'accepted'

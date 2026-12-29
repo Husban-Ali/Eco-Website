@@ -2,11 +2,14 @@ import { useState } from 'react'
 
 import { api } from '../api'
 import { useAsync, useDebounced } from '../hooks'
-import type { User, UserStatus } from '../types'
+import type { Role, User, UserStatus } from '../types'
 import { errorText, fmtDate, fmtDateTime, roleLabel, statusTone } from '../format'
 import { Avatar, Badge, ConfirmButton, Drawer, Empty, ErrorNote, PageHeader, Pagination, SearchBox, Segmented, SkeletonRows, UserCell, useToast } from '../ui'
 
-type RoleFilter = '' | 'farmer' | 'user' | 'admin'
+type RoleFilter = '' | 'farmer' | 'user' | 'expert' | 'admin'
+type AssignableRole = Exclude<Role, 'admin'>
+
+const ASSIGNABLE_ROLES: AssignableRole[] = ['user', 'farmer', 'expert']
 type StatusFilter = '' | UserStatus
 
 export default function Users() {
@@ -25,7 +28,7 @@ export default function Users() {
 
   return (
     <div className="page">
-      <PageHeader title="Users" subtitle="Farmers, landowners and admins. Blocking signs a user out of the app straight away." />
+      <PageHeader title="Users" subtitle="Farmers, landowners, experts and admins. Blocking signs a user out of the app straight away." />
       <div className="toolbar">
         <Segmented
           value={role}
@@ -34,6 +37,7 @@ export default function Users() {
             { value: '', label: 'Everyone' },
             { value: 'farmer', label: 'Farmers' },
             { value: 'user', label: 'Landowners' },
+            { value: 'expert', label: 'Experts' },
             { value: 'admin', label: 'Admins' },
           ]}
         />
@@ -105,6 +109,17 @@ function UserDetailView({ id, onChange }: { id: string; onChange: (u: User) => v
     }
   }
 
+  const changeRole = async (role: AssignableRole) => {
+    try {
+      const next = await api.setUserRole(u.id, role)
+      detail.setData({ ...u, ...next, counts: u.counts, lastLoginAt: u.lastLoginAt })
+      onChange(next)
+      toast(`${u.fullName} is now: ${roleLabel(role)}`)
+    } catch (err) {
+      toast(errorText(err), 'error')
+    }
+  }
+
   return (
     <div className="user-detail">
       <div className="user-hero">
@@ -170,6 +185,8 @@ function UserDetailView({ id, onChange }: { id: string; onChange: (u: User) => v
         <Count label="Followers" value={u.followersCount} />
       </div>
 
+      {u.role !== 'admin' ? <RoleBox current={u.role} onSave={changeRole} /> : null}
+
       {u.role !== 'admin' ? (
         <div className="danger-zone">
           {u.status === 'blocked' ? (
@@ -187,6 +204,36 @@ function UserDetailView({ id, onChange }: { id: string; onChange: (u: User) => v
       ) : (
         <p className="muted">Admin accounts cannot be blocked from the panel.</p>
       )}
+    </div>
+  )
+}
+
+function RoleBox({ current, onSave }: { current: AssignableRole; onSave: (role: AssignableRole) => Promise<void> }) {
+  const [role, setRole] = useState<AssignableRole>(current)
+  const [busy, setBusy] = useState(false)
+
+  const save = async () => {
+    setBusy(true)
+    await onSave(role)
+    setBusy(false)
+  }
+
+  return (
+    <div className="role-box">
+      <strong>Role</strong>
+      <p>Experts sign in to this panel and only see the expert inbox, where they answer farmers' questions.</p>
+      <div className="role-row">
+        <select className="select" value={role} onChange={(e) => setRole(e.target.value as AssignableRole)} aria-label="Role">
+          {ASSIGNABLE_ROLES.map((r) => (
+            <option key={r} value={r}>
+              {roleLabel(r)}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="btn btn-primary" disabled={busy || role === current} onClick={save}>
+          {busy ? 'Saving…' : 'Change role'}
+        </button>
+      </div>
     </div>
   )
 }

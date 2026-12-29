@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 
 import { api } from '../api'
-import type { Audience } from '../types'
-import { errorText } from '../format'
-import { Icon, PageHeader, Segmented, useToast } from '../ui'
+import { useAsync } from '../hooks'
+import type { Announcement, Audience } from '../types'
+import { errorText, timeAgo, type Tone } from '../format'
+import { Badge, ConfirmButton, Empty, ErrorNote, Icon, PageHeader, Pagination, Segmented, useToast } from '../ui'
 
 const TITLE_MAX = 120
 const BODY_MAX = 240
@@ -14,6 +15,8 @@ const AUDIENCES: { value: Audience; label: string }[] = [
   { value: 'landowners', label: 'Landowners' },
 ]
 
+const AUDIENCE_TONE: Record<Audience, Tone> = { all: 'green', farmers: 'blue', landowners: 'amber' }
+
 export default function Broadcast() {
   const toast = useToast()
   const [audience, setAudience] = useState<Audience>('all')
@@ -22,6 +25,8 @@ export default function Broadcast() {
   const [confirming, setConfirming] = useState(false)
   const [sending, setSending] = useState(false)
   const [last, setLast] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const history = useAsync(() => api.announcements({ page, limit: 10 }), [page])
 
   const valid = title.trim().length >= 2 && body.trim().length >= 2
   const audienceLabel = AUDIENCES.find((a) => a.value === audience)?.label.toLowerCase() ?? 'everyone'
@@ -42,6 +47,8 @@ export default function Broadcast() {
       toast('Announcement sent')
       setTitle('')
       setBody('')
+      if (page === 1) history.reload()
+      else setPage(1)
     } catch (err) {
       toast(errorText(err), 'error')
     } finally {
@@ -111,6 +118,56 @@ export default function Broadcast() {
           </div>
         </aside>
       </div>
+
+      <section className="card history">
+        <div className="card-head">
+          <h2>Sent announcements</h2>
+          <span className="muted">Farmers see these in the app's News section</span>
+        </div>
+        {history.error ? <ErrorNote message={history.error} onRetry={history.reload} /> : null}
+        {history.data && history.data.items.length === 0 ? <Empty title="Nothing sent yet" text="Announcements you send show up here." /> : null}
+        {history.data?.items.length ? (
+          <ul>
+            {history.data.items.map((a) => (
+              <HistoryItem key={a.id} item={a} onRemoved={history.reload} />
+            ))}
+          </ul>
+        ) : null}
+        <Pagination meta={history.data?.meta} onPage={setPage} />
+      </section>
     </div>
+  )
+}
+
+function HistoryItem({ item, onRemoved }: { item: Announcement; onRemoved: () => void }) {
+  const toast = useToast()
+  const label = AUDIENCES.find((a) => a.value === item.audience)?.label ?? item.audience
+
+  const remove = async () => {
+    try {
+      await api.removeAnnouncement(item.id)
+      toast('Announcement removed from the app')
+      onRemoved()
+    } catch (err) {
+      toast(errorText(err), 'error')
+    }
+  }
+
+  return (
+    <li>
+      <div>
+        <strong>{item.title}</strong>
+        <p>{item.body}</p>
+        <div className="history-meta">
+          <Badge tone={AUDIENCE_TONE[item.audience]}>{label}</Badge>
+          <span>
+            {item.recipients ?? 0} {item.recipients === 1 ? 'person' : 'people'}
+          </span>
+          {item.createdBy ? <span>by {item.createdBy.fullName}</span> : null}
+          <span>{timeAgo(item.createdAt)}</span>
+        </div>
+      </div>
+      <ConfirmButton label="Remove" confirmLabel="Yes, remove" tone="ghost" icon="trash" onConfirm={remove} />
+    </li>
   )
 }

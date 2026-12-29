@@ -6,6 +6,7 @@ import { api } from '../api'
 import { useAsync } from '../hooks'
 import { en, fmtNumber, roleLabel, statusTone, timeAgo } from '../format'
 import { Badge, ErrorNote, PageHeader, UserCell } from '../ui'
+import ModelPanel from './ModelPanel'
 
 const SERIES = [
   { key: 'scans', label: 'Leaf scans', color: '#16803C' },
@@ -38,7 +39,7 @@ export default function Dashboard() {
       />
 
       <section className="kpis">
-        <Kpi label="Users" value={t?.users} note={t ? `${t.farmers} farmers · ${t.landowners} landowners` : ''} />
+        <Kpi label="Users" value={t?.users} note={t ? `${t.farmers} farmers · ${t.landowners} landowners${t.experts ? ` · ${t.experts} experts` : ''}` : ''} />
         <Kpi label="Leaf scans" value={t?.scans} note={t ? `${diseasedShare}% found a disease` : ''} />
         <Kpi label="Job posts" value={t?.jobPosts} note={t ? `${t.openJobPosts} open · ${t.applications} applications` : ''} />
         <Kpi label="Community" value={t?.communityPosts} note={t ? `${t.comments} comments` : ''} />
@@ -100,6 +101,8 @@ export default function Dashboard() {
           )}
         </div>
       </section>
+
+      <ModelPanel model={stats?.model} />
 
       <div className="grid-3">
         <section className="card">

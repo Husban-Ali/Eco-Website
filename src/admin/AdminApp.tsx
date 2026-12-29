@@ -77,7 +77,7 @@ function Login() {
       <section className="login-form-wrap">
         <form className="login-form" onSubmit={submit}>
           <h1>Admin sign in</h1>
-          <p className="muted">Only accounts with the admin role can open this panel.</p>
+          <p className="muted">For EcoFarm admins and agriculture experts.</p>
           <label className="field">
             <span>Email</span>
             <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -132,6 +132,9 @@ function Shell() {
   const session = useSession()
   const openQuestions = useOpenQuestions()
   const [menuOpen, setMenuOpen] = useState(false)
+  // Experts only answer questions: one menu item, every other page sends them to the inbox.
+  const isExpert = session?.user.role === 'expert'
+  const nav = isExpert ? NAV.filter((item) => item.to === '/admin/questions') : NAV
 
   return (
     <div className={`shell ${menuOpen ? 'menu-open' : ''}`}>
@@ -140,11 +143,11 @@ function Shell() {
           <span className="brand-mark">
             <Icon name="leaf" size={18} />
           </span>
-          EcoFarm <small>Admin</small>
+          EcoFarm <small>{isExpert ? 'Expert' : 'Admin'}</small>
         </div>
         <nav>
-          {NAV.map((item, index) => {
-            const heading = item.group !== NAV[index - 1]?.group ? item.group : undefined
+          {nav.map((item, index) => {
+            const heading = item.group !== nav[index - 1]?.group ? item.group : undefined
             return (
               <div key={item.to}>
                 {heading ? <p className="nav-group">{heading}</p> : null}
@@ -177,6 +180,12 @@ function Shell() {
           <span>EcoFarm Admin</span>
         </div>
         <Suspense fallback={<div className="page-loading" />}>
+          {isExpert ? (
+            <Routes>
+              <Route path="questions" element={<Questions />} />
+              <Route path="*" element={<Navigate to="/admin/questions" replace />} />
+            </Routes>
+          ) : (
           <Routes>
             <Route index element={<Dashboard />} />
             <Route path="questions" element={<Questions />} />
@@ -188,6 +197,7 @@ function Shell() {
             <Route path="broadcast" element={<Broadcast />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
+          )}
         </Suspense>
       </div>
     </div>
